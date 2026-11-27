@@ -1,0 +1,7 @@
+-I.
+-I../../StellarisWare
+-DPART_LM4F120H5QR
+-DTARGET_IS_BLIZZARD_RA1
+-Dgcc
+-std=gnu99
+--target=arm-none-eabi

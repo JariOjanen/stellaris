@@ -402,6 +402,29 @@ cmd_gpi(int argc, char **argv)
 }
 
 static void
+cmd_int(int argc, char **argv)
+{
+    slave_stats_t sStats;
+
+    if((argc == 2) && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off")))
+    {
+        slave_int_force(!strcmp(argv[1], "on"));
+    }
+    else if(argc != 1)
+    {
+        out_str("usage: int [on|off]");
+        out_nl();
+        return;
+    }
+    slave_stats(&sStats);
+    out_str("int ");
+    out_str(sStats.bIntForced ? "on" : "off");
+    out_str(", INT ");
+    out_str(sStats.bInt ? "asserted (low)" : "released");
+    out_nl();
+}
+
+static void
 cmd_regs(int argc, char **argv)
 {
     uint8_t pucRegs[TCA_NUM_REGS];
@@ -464,6 +487,10 @@ cmd_status(int argc, char **argv)
     out_nl();
     out_str("INT ");
     out_str(sStats.bInt ? "asserted (low)" : "released");
+    if(sStats.bIntForced)
+    {
+        out_str(" (forced)");
+    }
     out_str(", CFG ");
     out_hex8(pucRegs[TCA_CFG]);
     out_str(", INT_STAT ");
@@ -497,6 +524,7 @@ static const cli_cmd_t g_psCmds[] =
     { "type",    cmd_type,    "type KEYS [MS]      tap keys by keymap label" },
     { "keymap",  cmd_keymap,  "show the keymap used by type" },
     { "gpi",     cmd_gpi,     "gpi PIN 0|1         drive a GPI pin (R0-R7, C0-C9)" },
+    { "int",     cmd_int,     "int [on|off]        hold INT low / follow the model" },
     { "regs",    cmd_regs,    "dump the registers" },
     { "trace",   cmd_trace,   "trace on|off        log I2C register accesses" },
     { "reset",   cmd_reset,   "power-on reset of the registers" },

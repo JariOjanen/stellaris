@@ -37,6 +37,7 @@ Run `picocom /dev/ttyACM1` (or screen or minicom), then type `help`:
     type KEYS [MS]      tap keys by label, e.g. `type 1234V`
     keymap              show the labels used by type
     gpi PIN 0|1         drive a GPI pin (R0-R7, C0-C9)
+    int [on|off]        hold INT low regardless of the model / follow it again
     regs                dump the registers
     trace on|off        log every I2C register read / write
     reset               power-on reset of the registers
@@ -78,7 +79,10 @@ hardware dependencies and the host tests build it natively.
   `press` reports an error for other keys.
 - When the FIFO is full, OVR_FLOW_INT is set. The new event is dropped, or
   it pushes out the oldest event when OVR_FLOW_M = 1.
-- INT is asserted while an INT_STAT bit is set whose CFG enable bit is set.
+- INT is asserted while an INT_STAT bit is set whose CFG enable bit is set,
+  or while `int on` holds it. `int on` does not touch the registers, so the
+  target sees INT low with nothing in INT_STAT or the FIFO (a wake from deep
+  sleep with no key event). `int` alone prints the state; `reset` keeps it.
 - With CFG.AI the register address increments after each byte (wraps
   0x2E → 0x00). Without AI it stays, so repeated reads of KEY_EVENT_A drain
   the FIFO.

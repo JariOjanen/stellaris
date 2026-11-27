@@ -36,6 +36,7 @@ static volatile int g_bTrace;
 static volatile uint32_t g_ulTraceLost;
 static volatile uint32_t g_ulReads, g_ulWrites;
 static volatile uint32_t g_ulActivity;      // millis of the last access
+static volatile int g_bIntForce;            // INT held low by the console
 
 static void
 trace_add(uint8_t ucOp, uint8_t ucReg, uint8_t ucValue)
@@ -59,12 +60,13 @@ trace_add(uint8_t ucOp, uint8_t ucReg, uint8_t ucValue)
 }
 
 //
-// INT is open drain, active low.  Called with the model owned.
+// INT is open drain, active low.  It is asserted while the model asks for
+// it or the console forces it.  Called with the model owned.
 //
 static void
 int_update(void)
 {
-    int bInt = tca_int();
+    int bInt = g_bIntForce || tca_int();
 
     ROM_GPIOPinWrite(TCA_INT_PORT, TCA_INT_PIN, bInt ? 0 : TCA_INT_PIN);
     board_led(LED_BLUE, bInt);
@@ -208,6 +210,14 @@ slave_reset(void)
 }
 
 void
+slave_int_force(int bOn)
+{
+    model_lock();
+    g_bIntForce = bOn;
+    model_unlock();
+}
+
+void
 slave_regs(uint8_t *pucRegs)
 {
     uint8_t ucReg;
@@ -248,6 +258,7 @@ slave_stats(slave_stats_t *psStats)
     psStats->ulReads = g_ulReads;
     psStats->ulWrites = g_ulWrites;
     psStats->ulTraceLost = g_ulTraceLost;
-    psStats->bInt = tca_int();
+    psStats->bInt = g_bIntForce || tca_int();
+    psStats->bIntForced = g_bIntForce;
     model_unlock();
 }

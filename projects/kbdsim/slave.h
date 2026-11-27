@@ -37,6 +37,12 @@ int slave_gpi(uint32_t ulPin, int bLevel);
 void slave_reset(void);
 
 //
+// Hold INT asserted regardless of the model (bOn), or let it follow the
+// model again.  The register model itself is not touched.
+//
+void slave_int_force(int bOn);
+
+//
 // Snapshot of all registers (TCA_NUM_REGS bytes) without side effects.
 //
 void slave_regs(uint8_t *pucRegs);
@@ -53,6 +59,7 @@ typedef struct
     uint32_t ulWrites;
     uint32_t ulTraceLost;
     int bInt;
+    int bIntForced;
 }
 slave_stats_t;
 
