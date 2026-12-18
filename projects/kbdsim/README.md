@@ -14,6 +14,8 @@ Connect GND to the target's ground. All signals are 3.3 V only.
 | SCL    | PA6 (J1.9)    | I2C1 slave                                     |
 | SDA    | PA7 (J1.10)   | I2C1 slave                                     |
 | INT    | PA5 (J1.8)    | open drain, active low, weak pull-up enabled   |
+| ADM    | PB4 (J1.7)    | admin button, open drain, active low, weak pull-up |
+| RST    | PB5 (J1.2)    | DUT reset, open drain, active low, weak pull-up |
 
 The internal pull-ups on SCL and SDA are weak (about 20 kΩ). Use real
 pull-ups on the bus (4.7 kΩ) above 100 kHz.
@@ -38,10 +40,24 @@ Run `picocom /dev/ttyACM1` (or screen or minicom), then type `help`:
     keymap              show the labels used by type
     gpi PIN 0|1         drive a GPI pin (R0-R7, C0-C9)
     int [on|off]        hold INT low regardless of the model / follow it again
+    adm [on|off]        press (pull low) / release the device admin button
+    rst [MS]            pull DUT reset low for MS ms (default 100), then release
     regs                dump the registers
     trace on|off        log every I2C register read / write
     reset               power-on reset of the registers
-    status              INT, CFG, INT_STAT, FIFO count, bus counters
+    status              INT, CFG, INT_STAT, FIFO count, bus counters, reset cause
+
+The greeting (printed whenever the host opens the port) and `status` include
+why the LaunchPad last reset and how long ago:
+
+    reset cause: brown-out (RESC 0x04), up 12 s
+
+The causes are `power-on`, `brown-out`, `pin`, `software`, `watchdog0`,
+`watchdog1` and `osc-fail`, joined with `+`. `board_init()` reads RESC
+first and then clears it, so each reset reports only its own cause. While
+kbdsim restarts, its I2C slave does not answer: the board sees its keypad
+controller NACK. The bench (`kbdsim_keypad.py`) turns a reset-cause line
+with a small uptime into a `restarted` warning.
 
 `type` uses the 5x3 keymap from `dal_keypad.cpp` (`1 2 3 / 4 5 6 / 7 8 9 /
 X 0 V / S`). Ctrl-C drops queued taps.
@@ -125,6 +141,6 @@ main loop masks the I2C interrupt while it injects keys.
 ## Status
 
 The firmware builds (USB and UART consoles), and the model passes the host
-tests. It has **not been run on hardware** yet. Check these first:
-repeated-START reads (address byte with FBR, then TREQ), and 400 kHz
-operation.
+tests. It runs on the HIL bench (`~/source/bench`) as the main board's keypad
+controller at 0x35, where the board's `dal_keypad` reads it through repeated-START
+register reads.

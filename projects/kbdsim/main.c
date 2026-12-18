@@ -2,7 +2,7 @@
 //
 // main.c - kbdsim: TCA8418 keypad controller simulator on the LaunchPad.
 //
-// The LaunchPad answers on I2C as a TCA8418 (address 0x34) and drives its
+// The LaunchPad answers on I2C as a TCA8418 (TCA_I2C_ADDR) and drives its
 // INT pin; key presses are injected from the console.
 //
 // Module overview:
@@ -47,9 +47,7 @@ main(void)
         //
         if(con_ready() && !bReady)
         {
-            out_nl();
-            out_str("kbdsim - TCA8418 simulator on I2C 0x34, type help");
-            out_nl();
+            cli_banner();
             cli_prompt();
         }
         bReady = con_ready();

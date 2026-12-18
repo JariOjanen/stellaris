@@ -9,6 +9,12 @@
 //     SDA  PA7  [J1.10]
 //     INT  PA5  [J1.8]   open drain, active low (weak pull-up enabled)
 //
+//   Device admin button
+//     ADM  PB4  [J1.7]   open drain, active low (weak pull-up enabled)
+//
+//   Device reset
+//     RST  PB5  [J1.2]   open drain, active low (weak pull-up enabled)
+//
 //   Console: USB device port (CDC ACM) or UART0 via the ICDI debug port.
 //   LEDs:    PF1 red (FIFO overflow), PF2 blue (INT asserted),
 //            PF3 green (I2C access).
@@ -47,6 +53,21 @@
 #define TCA_INT_PIN         GPIO_PIN_5
 
 //
+// Admin button output, pulls the line to GND like the real button.
+//
+#define ADM_PERIPH          SYSCTL_PERIPH_GPIOB
+#define ADM_PORT            GPIO_PORTB_BASE
+#define ADM_PIN             GPIO_PIN_4
+
+//
+// DUT reset output, normally released (high), pulsed low by board_rst().
+//
+#define RST_PERIPH          SYSCTL_PERIPH_GPIOB
+#define RST_PORT            GPIO_PORTB_BASE
+#define RST_PIN             GPIO_PIN_5
+#define RST_DEFAULT_MS      100
+
+//
 // LEDs.
 //
 #define LED_RED             GPIO_PIN_1
@@ -64,6 +85,27 @@
 
 void board_init(void);
 uint32_t board_millis(void);
+
+//
+// Why the LaunchPad last reset: the RESC bits (SYSCTL_CAUSE_*, plus
+// BOARD_CAUSE_MOSCFAIL) as board_init() found them.  board_init() clears
+// RESC afterwards, so the next reset reports only its own cause.
+//
+#define BOARD_CAUSE_MOSCFAIL    0x00010000  // RESC.MOSCFAIL, main oscillator failed
+uint32_t board_reset_cause(void);
 void board_led(uint8_t ucLeds, int bOn);
+
+//
+// Admin button: bOn pulls the line low (pressed), otherwise released.
+//
+void board_adm(int bOn);
+int board_adm_get(void);
+
+//
+// DUT reset: pull the line low for ulMs milliseconds, then release it.
+// Returns at once, the SysTick handler ends the pulse.
+//
+void board_rst(uint32_t ulMs);
+int board_rst_active(void);
 
 #endif // __BOARD_H__

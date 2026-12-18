@@ -10,6 +10,8 @@
 
 #include <string.h>
 
+#include "inc/hw_types.h"
+#include "driverlib/sysctl.h"
 #include "board.h"
 #include "cli.h"
 #include "console.h"
@@ -84,6 +86,7 @@ static const char * const g_ppcRegNames[TCA_NUM_REGS] =
 };
 
 static void cmd_help(int argc, char **argv);
+static void print_reset_cause(void);
 
 //
 // Decimal or 0x hex.  Returns 0 on success.
@@ -425,6 +428,44 @@ cmd_int(int argc, char **argv)
 }
 
 static void
+cmd_adm(int argc, char **argv)
+{
+    if((argc == 2) && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off")))
+    {
+        board_adm(!strcmp(argv[1], "on"));
+    }
+    else if(argc != 1)
+    {
+        out_str("usage: adm [on|off]");
+        out_nl();
+        return;
+    }
+    out_str("adm ");
+    out_str(board_adm_get() ? "on (low)" : "off (released)");
+    out_nl();
+}
+
+static void
+cmd_rst(int argc, char **argv)
+{
+    uint32_t ulMs = RST_DEFAULT_MS;
+
+    if((argc > 2) || ((argc == 2) &&
+       (parse_num(argv[1], &ulMs) || (ulMs == 0) || (ulMs > 60000))))
+    {
+        out_str("usage: rst [MS]      MS = 1..60000, default ");
+        out_dec(RST_DEFAULT_MS);
+        out_nl();
+        return;
+    }
+    board_rst(ulMs);
+    out_str("DUT reset low for ");
+    out_dec(ulMs);
+    out_str(" ms");
+    out_nl();
+}
+
+static void
 cmd_regs(int argc, char **argv)
 {
     uint8_t pucRegs[TCA_NUM_REGS];
@@ -491,6 +532,10 @@ cmd_status(int argc, char **argv)
     {
         out_str(" (forced)");
     }
+    out_str(", ADM ");
+    out_str(board_adm_get() ? "on (low)" : "off");
+    out_str(", RST ");
+    out_str(board_rst_active() ? "low" : "high");
     out_str(", CFG ");
     out_hex8(pucRegs[TCA_CFG]);
     out_str(", INT_STAT ");
@@ -498,6 +543,7 @@ cmd_status(int argc, char **argv)
     out_str(", FIFO ");
     out_dec(pucRegs[TCA_KEY_LCK_EC] & TCA_EC_KEC_M);
     out_nl();
+    print_reset_cause();
     out_str("keypad rows ");
     out_hex8(pucRegs[TCA_KP_GPIO1]);
     out_str(", cols ");
@@ -525,10 +571,12 @@ static const cli_cmd_t g_psCmds[] =
     { "keymap",  cmd_keymap,  "show the keymap used by type" },
     { "gpi",     cmd_gpi,     "gpi PIN 0|1         drive a GPI pin (R0-R7, C0-C9)" },
     { "int",     cmd_int,     "int [on|off]        hold INT low / follow the model" },
+    { "adm",     cmd_adm,     "adm [on|off]        press / release the admin button" },
+    { "rst",     cmd_rst,     "rst [MS]            pulse DUT reset low (default 100 ms)" },
     { "regs",    cmd_regs,    "dump the registers" },
     { "trace",   cmd_trace,   "trace on|off        log I2C register accesses" },
     { "reset",   cmd_reset,   "power-on reset of the registers" },
-    { "status",  cmd_status,  "INT, FIFO and bus counters" },
+    { "status",  cmd_status,  "INT, FIFO, bus counters, reset cause" },
 };
 
 #define NUM_CMDS        (sizeof(g_psCmds) / sizeof(g_psCmds[0]))
@@ -548,6 +596,75 @@ cmd_help(int argc, char **argv)
     }
     out_str("Key event code = ROW * 10 + COL + 1, bit 7 = pressed.");
     out_nl();
+}
+
+//
+// "reset cause: brown-out (RESC 0x04), up 12 s": why the LaunchPad last
+// restarted and how long ago.  The bench parses this line (greeting and
+// status); a small uptime means kbdsim has just restarted, and its I2C slave
+// did not answer while it did.
+//
+static const struct
+{
+    uint32_t ulBit;
+    const char *pcName;
+}
+g_psCauses[] =
+{
+    { SYSCTL_CAUSE_POR,     "power-on" },
+    { SYSCTL_CAUSE_BOR,     "brown-out" },
+    { SYSCTL_CAUSE_EXT,     "pin" },
+    { SYSCTL_CAUSE_SW,      "software" },
+    { SYSCTL_CAUSE_WDOG0,   "watchdog0" },
+    { SYSCTL_CAUSE_WDOG1,   "watchdog1" },
+    { BOARD_CAUSE_MOSCFAIL, "osc-fail" },
+};
+
+static void
+print_reset_cause(void)
+{
+    uint32_t ulCause = board_reset_cause();
+    uint32_t ulIdx;
+    int bFirst = 1;
+
+    out_str("reset cause: ");
+    for(ulIdx = 0; ulIdx < sizeof(g_psCauses) / sizeof(g_psCauses[0]); ulIdx++)
+    {
+        if(ulCause & g_psCauses[ulIdx].ulBit)
+        {
+            if(!bFirst)
+            {
+                out_char('+');
+            }
+            out_str(g_psCauses[ulIdx].pcName);
+            bFirst = 0;
+        }
+    }
+    if(bFirst)
+    {
+        out_str("unknown");
+    }
+    out_str(" (RESC ");
+    out_hex8((uint8_t)ulCause);
+    if(ulCause & BOARD_CAUSE_MOSCFAIL)
+    {
+        out_str(" +MOSCFAIL");
+    }
+    out_str("), up ");
+    out_dec(board_millis() / 1000);
+    out_str(" s");
+    out_nl();
+}
+
+void
+cli_banner(void)
+{
+    out_nl();
+    out_str("kbdsim - TCA8418 simulator on I2C ");
+    out_hex8(TCA_I2C_ADDR);
+    out_str(", type help");
+    out_nl();
+    print_reset_cause();
 }
 
 void
